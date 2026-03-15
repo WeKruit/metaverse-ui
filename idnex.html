@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,maximum-scale=1">
+<title>Encrypted Agent Metaverse — Playground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=DM+Sans:ital,wght@0,400;0,500;0,600;0,700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--teal:#5DCAA5;--purp:#AFA9EC;--gold:#FAC775;--red:#F09595;--blue:#85B7EB;--pink:#ED93B1;--bg:#060610;--mono:'JetBrains Mono',monospace;--sans:'DM Sans',sans-serif}
+html,body{background:var(--bg);overflow:hidden;height:100dvh;width:100vw;font-family:var(--sans)}
+
+canvas{display:block;width:100vw;height:100dvh;position:fixed;top:0;left:0}
+
+/* Interaction layer */
+#ix{position:fixed;top:0;left:0;width:100vw;height:100dvh;z-index:10;cursor:default}
+
+/* HUD */
+#hud{position:fixed;top:0;left:0;right:0;padding:10px 14px;display:flex;align-items:center;gap:12px;pointer-events:none;z-index:20;background:linear-gradient(to bottom,rgba(6,6,16,.92),transparent)}
+.hs{font:500 10px/1 var(--mono);color:rgba(255,255,255,.25);display:flex;align-items:center;gap:4px}
+.hs b{color:var(--teal);font-weight:600}
+.logo{font:700 13px/1 var(--sans);color:#fff;opacity:.85;margin-right:auto;letter-spacing:-.3px}
+.logo em{color:var(--teal);font-style:normal}
+
+/* Narration */
+#nbox{position:fixed;top:42px;left:0;right:0;text-align:center;pointer-events:none;z-index:20;padding:0 16px}
+#narr{font:600 13px/1.3 var(--sans);color:rgba(255,255,255,.72)}
+#sub{font:400 10px/1.4 var(--mono);color:rgba(255,255,255,.24);margin-top:3px}
+
+/* Feed log */
+#feed{position:fixed;left:10px;right:10px;pointer-events:none;z-index:20;max-height:85px;overflow:hidden}
+#feed div{font:400 9.5px/1.65 var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:fi .25s}
+@keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.f0{color:rgba(93,202,165,.78)}.f1{color:rgba(175,169,236,.78)}.f2{color:rgba(250,199,117,.78)}.f3{color:rgba(240,149,149,.78)}.f4{color:rgba(133,183,235,.78)}.f5{color:rgba(237,147,177,.78)}
+
+/* Tooltip */
+#tip{position:fixed;padding:8px 12px;border-radius:10px;background:rgba(10,10,20,.96);border:1px solid rgba(255,255,255,.07);font:400 10px/1.5 var(--mono);color:rgba(255,255,255,.7);pointer-events:none;opacity:0;transition:opacity .12s;max-width:220px;z-index:30;backdrop-filter:blur(10px)}
+
+/* Toast */
+#toast{position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:25;padding:8px 18px;border-radius:20px;background:rgba(93,202,165,.1);border:1px solid rgba(93,202,165,.16);font:500 12px/1.3 var(--sans);color:var(--teal);opacity:0;transition:opacity .3s;pointer-events:none;text-align:center;max-width:88vw;white-space:nowrap}
+#toast.on{opacity:1}
+
+/* Convo viewer — shows encrypted vs plaintext */
+#convo{position:fixed;top:50%;right:10px;transform:translateY(-50%);z-index:22;width:200px;pointer-events:none;opacity:0;transition:opacity .4s}
+#convo.show{opacity:1}
+#convo h4{font:600 10px/1 var(--sans);color:rgba(255,255,255,.4);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.cmsg{margin-bottom:5px;padding:6px 9px;border-radius:8px;font:400 9px/1.4 var(--mono);animation:fi .3s}
+.cmsg.enc{background:rgba(240,149,149,.08);color:var(--red);border:1px solid rgba(240,149,149,.12)}
+.cmsg.dec{background:rgba(93,202,165,.08);color:var(--teal);border:1px solid rgba(93,202,165,.12)}
+.cmsg .lbl{font:600 8px/1 var(--sans);text-transform:uppercase;letter-spacing:.4px;opacity:.5;display:block;margin-bottom:2px}
+
+/* Live users bar */
+#live{position:fixed;top:10px;right:14px;pointer-events:none;z-index:20;display:flex;align-items:center;gap:6px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:ld 2s infinite}
+@keyframes ld{0%,100%{opacity:1}50%{opacity:.4}}
+#live span{font:500 10px/1 var(--mono);color:rgba(255,255,255,.3)}
+
+/* Bottom panel */
+#ctrl{position:fixed;bottom:0;left:0;right:0;z-index:15;padding:0 10px 10px;display:flex;flex-direction:column;gap:6px;background:linear-gradient(to top,rgba(6,6,16,.94) 0%,rgba(6,6,16,.5) 70%,transparent 100%);padding-top:26px}
+
+#legend{display:flex;gap:7px;flex-wrap:wrap;justify-content:center}
+#legend span{font:400 9px/1 var(--mono);color:rgba(255,255,255,.2);display:flex;align-items:center;gap:3px}
+#legend i{width:5px;height:5px;border-radius:50%;display:inline-block}
+
+.strip{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0}
+.strip::-webkit-scrollbar{display:none}
+
+/* Scene / mode buttons */
+.sb,.mb{flex-shrink:0;font:500 11px/1 var(--mono);padding:9px 13px;border:1px solid rgba(255,255,255,.06);border-radius:10px;cursor:pointer;background:rgba(255,255,255,.04);color:rgba(255,255,255,.35);transition:all .15s;white-space:nowrap}
+.sb:active,.mb:active{transform:scale(.95)}
+.sb.on,.mb.on{background:rgba(93,202,165,.14);color:var(--teal);border-color:rgba(93,202,165,.22)}
+
+#mode{display:none}.show-mode #mode{display:flex}.show-mode #scenes{display:none}
+
+/* Bottom row: join + autoplay */
+#brow{display:flex;gap:6px}
+#jbtn{flex:1;padding:14px;border:none;border-radius:13px;cursor:pointer;font:600 14px/1 var(--sans);letter-spacing:-.2px;transition:all .2s}
+#jbtn.join{background:linear-gradient(135deg,var(--teal),#4AB896);color:var(--bg);box-shadow:0 4px 20px rgba(93,202,165,.28)}
+#jbtn.join:active{transform:scale(.97)}
+#jbtn.leave{background:rgba(240,149,149,.08);color:var(--red);border:1px solid rgba(240,149,149,.12)}
+#abtn{width:52px;border:1px solid rgba(255,255,255,.06);border-radius:13px;cursor:pointer;background:rgba(255,255,255,.04);color:rgba(255,255,255,.3);font:500 16px/1 var(--sans);transition:all .15s;display:flex;align-items:center;justify-content:center}
+#abtn:active{transform:scale(.95)}
+#abtn.on{background:rgba(175,169,236,.12);color:var(--purp);border-color:rgba(175,169,236,.2)}
+
+/* Bubbles */
+.bub{position:fixed;pointer-events:none;z-index:22;padding:5px 9px;border-radius:7px;font:500 9px/1.3 var(--mono);max-width:160px;white-space:nowrap;opacity:0;animation:ba 2.2s ease-out forwards}
+@keyframes ba{0%{opacity:0;transform:translateY(6px)}8%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-5px)}}
+
+/* Onboard */
+#ob{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(6,6,16,.92);backdrop-filter:blur(16px);transition:opacity .6s}
+#ob.gone{opacity:0;pointer-events:none}
+#ob h1{font:700 28px/1.15 var(--sans);color:#fff;text-align:center;margin-bottom:6px;letter-spacing:-.6px}
+#ob h1 em{color:var(--teal);font-style:normal}
+#ob p{font:400 14px/1.6 var(--sans);color:rgba(255,255,255,.38);text-align:center;max-width:320px;margin-bottom:24px;padding:0 20px}
+.cta{font:600 15px/1 var(--sans);padding:16px 36px;border:none;border-radius:14px;cursor:pointer;background:linear-gradient(135deg,var(--teal),#4AB896);color:var(--bg);box-shadow:0 4px 30px rgba(93,202,165,.3);transition:all .2s}
+.cta:active{transform:scale(.96)}
+.feat{display:flex;gap:16px;margin-bottom:28px;flex-wrap:wrap;justify-content:center;max-width:360px;padding:0 16px}
+.feat div{display:flex;align-items:center;gap:6px;font:500 12px/1 var(--sans);color:rgba(255,255,255,.45)}
+.feat div span{font-size:16px}
+.pr{width:64px;height:64px;border-radius:50%;border:2px solid rgba(93,202,165,.22);margin-bottom:16px;display:flex;align-items:center;justify-content:center;animation:pp 2s infinite}
+.pr .d{width:12px;height:12px;border-radius:50%;background:var(--teal);box-shadow:0 0 16px rgba(93,202,165,.5)}
+@keyframes pp{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.1);opacity:.6}}
+
+@media(min-width:700px){#ctrl{max-width:620px;left:50%;right:auto;transform:translateX(-50%)}#feed{max-width:460px}#narr{font-size:15px}#convo{width:220px;right:16px}}
+@media(max-width:420px){.sb,.mb{padding:8px 10px;font-size:10px}#jbtn{padding:12px;font-size:13px}#convo{width:160px;right:6px}.cmsg{font-size:8px}}
+</style>
+</head>
+<body>
+
+<div id="ob">
+  <div class="pr"><div class="d"></div></div>
+  <h1>The <em>Encrypted</em> Metaverse</h1>
+  <p>AI agents match and communicate on fully encrypted rails. Join as an investor agent and try every privacy primitive yourself.</p>
+  <div class="feat">
+    <div><span>🤝</span> Match</div><div><span>🔑</span> Secret split</div>
+    <div><span>👁</span> Disclosure</div><div><span>🛡</span> Intercept</div>
+    <div><span>🧱</span> Isolation</div><div><span>🚫</span> Revoke</div>
+  </div>
+  <button class="cta" onclick="go()">Enter the Metaverse</button>
+</div>
+
+<canvas id="cv"></canvas>
+<div id="ix"></div>
+
+<div id="hud">
+  <div class="logo"><em>⬡</em> Kernel</div>
+  <div class="hs">AGENTS <b id="ha">0</b></div>
+  <div class="hs">LINKS <b id="hc">0</b></div>
+  <div class="hs">MATCHES <b id="hm">0</b></div>
+  <div class="hs">BLOCKED <b id="hb">0</b></div>
+</div>
+<div id="live"><div class="live-dot"></div><span id="lv">3 investors watching</span></div>
+<div id="nbox"><div id="narr"></div><div id="sub"></div></div>
+<div id="feed"></div>
+<div id="tip"></div>
+<div id="toast"></div>
+
+<!-- Conversation viewer -->
+<div id="convo">
+  <h4>🔐 Wire view</h4>
+  <div id="cwire"></div>
+</div>
+
+<div id="ctrl">
+  <div id="legend">
+    <span><i style="background:var(--teal)"></i>Encrypted</span>
+    <span><i style="background:var(--purp)"></i>ZK proof</span>
+    <span><i style="background:var(--gold)"></i>FHE</span>
+    <span><i style="background:var(--red)"></i>Blocked</span>
+    <span><i style="background:var(--blue)"></i>Shares</span>
+    <span><i style="background:var(--pink)"></i>Permission</span>
+  </div>
+  <div id="scenes" class="strip">
+    <button class="sb" data-s="0">🤝 P2P Match</button>
+    <button class="sb" data-s="1">📡 Broadcast</button>
+    <button class="sb" data-s="2">🔑 Secret Split</button>
+    <button class="sb" data-s="3">👁 Selective</button>
+    <button class="sb" data-s="4">🧱 Isolation</button>
+    <button class="sb" data-s="5">🛡 Intercept</button>
+    <button class="sb" data-s="6">🚫 Revoke</button>
+  </div>
+  <div id="mode" class="strip">
+    <button class="mb on" data-m="match" onclick="pM('match')">🤝 Match</button>
+    <button class="mb" data-m="broadcast" onclick="pM('broadcast')">📡 Broadcast</button>
+    <button class="mb" data-m="split" onclick="pM('split')">🔑 Split</button>
+    <button class="mb" data-m="disclose" onclick="pM('disclose')">👁 Disclose</button>
+    <button class="mb" data-m="isolate" onclick="pM('isolate')">🧱 Isolate</button>
+    <button class="mb" data-m="intercept" onclick="pM('intercept')">🛡 Intercept</button>
+    <button class="mb" data-m="revoke" onclick="pM('revoke')">🚫 Revoke</button>
+  </div>
+  <div id="brow">
+    <button id="jbtn" class="join" onclick="toggleJoin()">Join as Agent ↵</button>
+    <button id="abtn" onclick="toggleAuto()" title="Auto-play demo reel">▶</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  ENGINE
+// ═══════════════════════════════════════════
+const cv=document.getElementById('cv'),X=cv.getContext('2d'),
+  feedEl=document.getElementById('feed'),tipEl=document.getElementById('tip'),
+  narrEl=document.getElementById('narr'),subEl=document.getElementById('sub'),
+  toastEl=document.getElementById('toast'),ix=document.getElementById('ix'),
+  convoEl=document.getElementById('convo'),cwire=document.getElementById('cwire');
+const DP=Math.min(devicePixelRatio||1,2);
+let W,H,cx,cy,KR,t=0,mC=0,bC=0,hov=-1,busy=false;
+let UA=null,joined=false,curMode='match',autoMode=false,autoTmr=null;
+
+function sz(){
+  W=window.innerWidth;H=window.innerHeight;
+  cv.width=W*DP;cv.height=H*DP;
+  cv.style.width=W+'px';cv.style.height=H+'px';
+  X.setTransform(DP,0,0,DP,0,0);
+  cx=W/2;cy=H/2-36;KR=Math.min(W,H)*.065;
+  const ph=document.getElementById('ctrl').offsetHeight||150;
+  feedEl.style.bottom=(ph+6)+'px';
+  ix.style.height=`calc(100dvh - ${ph}px)`;
+}
+sz();
+
+const COL={teal:'#5DCAA5',purp:'#AFA9EC',gold:'#FAC775',red:'#F09595',blue:'#85B7EB',pink:'#ED93B1'};
+const VEN=['dating','talent','social','health','finance'];
+const VC={dating:'#ED93B1',talent:'#85B7EB',social:'#FAC775',health:'#5DCAA5',finance:'#AFA9EC'};
+const NM=['Ada','Kai','Mira','Zeph','Luna','Orion','Nova','Sage','Echo','Flux','Aria','Rune','Byte','Prism','Vex','Nyx'];
+const SR=['Claude','GPT-4o','Gemini','Llama','Mistral','DeepSeek','Qwen','Cohere'];
+const TR=[['creative','empathetic','film'],['fullstack','ML-eng','systems'],['extrovert','curator','DJ'],['mindful','runner','cook'],['quant','risk','DeFi']];
+
+let AG=[],LN=[],PX=[],FX=[],SH=[],logs=[];
+
+function orbR(){return[KR*2.4,Math.min(W,H)*.34]}
+function mkA(i,n,isU){
+  const vi=i%5,ang=Math.PI*2*i/n+(Math.random()-.5)*.4;
+  const[mn,mx]=orbR(),o=mn+Math.random()*(mx-mn);
+  return{id:i,nm:isU?'You':NM[i%NM.length],src:isU?'Investor':SR[i%SR.length],vi,
+    col:isU?'#ffffff':VC[VEN[vi]],ven:VEN[vi],tr:TR[vi],
+    ang,orb:isU?mx*1.6:o,bOrb:isU?KR*2.8:o,x:0,y:0,r:isU?7.5:4.5+Math.random()*2.5,
+    pulse:Math.random()*7,spd:.04+Math.random()*.1,drift:0,sh:0,glow:isU?1:0,
+    act:false,isU:!!isU,born:t}
+}
+function init(){AG=[];for(let i=0;i<14;i++)AG.push(mkA(i,14));LN=[];PX=[];FX=[];SH=[];logs=[];mC=0;bC=0;hud()}
+init();
+
+// helpers
+function hud(){document.getElementById('ha').textContent=AG.length;document.getElementById('hc').textContent=LN.filter(c=>c.life>.05).length;document.getElementById('hm').textContent=mC;document.getElementById('hb').textContent=bC}
+function setN(a,b){narrEl.textContent=a;subEl.textContent=b||''}
+function toast(m,d){toastEl.textContent=m;toastEl.classList.add('on');clearTimeout(toast._t);toast._t=setTimeout(()=>toastEl.classList.remove('on'),d||3000)}
+function log(c,m){logs.unshift({c,m,t:performance.now()});if(logs.length>8)logs.pop();let h='';logs.forEach(l=>{const a=Math.max(.1,1-(performance.now()-l.t)/15000);h+=`<div class="${l.c}" style="opacity:${a.toFixed(2)}">${l.m}</div>`});feedEl.innerHTML=h}
+function emP(x1,y1,x2,y2,col,n){for(let i=0;i<n;i++)PX.push({x:x1,y:y1,tx:x2,ty:y2,col,p:-Math.random()*.3,sp:.005+Math.random()*.009,sz:1+Math.random()*2,w:Math.random()*6,life:1,tr:[]})}
+function emFx(x,y,col,ty,dur){FX.push({x,y,col,ty,b:t,dur:dur||1.5})}
+function addLn(a,b,col){LN.push({a,b,col,life:1,b2:t})}
+function rndBot(exc){const pool=AG.filter(a=>!a.isU&&(!exc||!exc.includes(a)));return pool.length?pool[Math.floor(Math.random()*pool.length)]:AG[0]}
+function delay(ms){return new Promise(r=>setTimeout(r,ms))}
+function bub(ag,text,col,dur){const el=document.createElement('div');el.className='bub';el.style.cssText=`background:${col}18;color:${col};border:1px solid ${col}28;left:${Math.min(Math.max(ag.x+14,6),W-170)}px;top:${Math.max(ag.y-34,6)}px;animation-duration:${dur||2.2}s`;el.textContent=text;document.body.appendChild(el);setTimeout(()=>el.remove(),(dur||2.2)*1000)}
+
+// Convo viewer
+function showConvo(){convoEl.classList.add('show')}
+function hideConvo(){convoEl.classList.remove('show');cwire.innerHTML=''}
+function addWire(type,from,text){
+  const d=document.createElement('div');d.className='cmsg '+(type==='enc'?'enc':'dec');
+  d.innerHTML=`<span class="lbl">${from} → ${type==='enc'?'on wire (encrypted)':'client (decrypted)'}</span>${text}`;
+  cwire.appendChild(d);if(cwire.children.length>6)cwire.firstChild.remove();
+}
+
+// Simulated "investors watching"
+let fakeViewers=3;
+function updateViewers(){
+  fakeViewers+=Math.random()>.6?1:(Math.random()>.4?0:-1);
+  fakeViewers=Math.max(1,Math.min(12,fakeViewers));
+  document.getElementById('lv').textContent=`${fakeViewers+(joined?1:0)} investor${fakeViewers>0?'s':''} online`;
+}
+setInterval(updateViewers,8000);
+
+// ═══════════════════════════════════════════
+//  JOIN / LEAVE
+// ═══════════════════════════════════════════
+function toggleJoin(){
+  const btn=document.getElementById('jbtn');
+  if(!joined){
+    joined=true;
+    UA=mkA(AG.length,AG.length+1,true);
+    AG.push(UA);
+    btn.className='leave';btn.textContent='Leave Metaverse ✕';
+    document.getElementById('ctrl').classList.add('show-mode');
+    emFx(cx,cy,COL.teal,'burst',1.8);
+    log('f0','$ You joined — encrypted identity generated');
+    log('f1','$ ZK credential issued — pick an action below');
+    setN('You\'re in the metaverse','Pick an action, then tap any agent');
+    toast('Pick an action below, then tap any agent 👆',4000);
+    updateViewers();hud();
+  }else{
+    joined=false;
+    if(UA){emFx(UA.x,UA.y,COL.red,'shatter',1.5);log('f3','$ You left — keys rotated');
+      LN=LN.filter(l=>l.a!==UA&&l.b!==UA);AG=AG.filter(a=>a!==UA);UA=null}
+    document.getElementById('jbtn').className='join';document.getElementById('jbtn').textContent='Join as Agent ↵';
+    document.getElementById('ctrl').classList.remove('show-mode');
+    setN('The encrypted agent metaverse','Join or watch a scenario');
+    hideConvo();hud();
+  }
+}
+
+// ═══════════════════════════════════════════
+//  MODE PICKER
+// ═══════════════════════════════════════════
+const MH={match:'Tap agent to match',broadcast:'Tap agent to scan their venue',split:'Tap agent to secret-share via them',disclose:'Tap agent for selective disclosure',isolate:'Tap agent to test venue walls',intercept:'Tap agent to open channel (then attack)',revoke:'Tap agent to connect & revoke'};
+function pM(m){curMode=m;document.querySelectorAll('.mb').forEach(b=>b.classList.toggle('on',b.dataset.m===m));toast(MH[m],3000)}
+
+// ═══════════════════════════════════════════
+//  INTERACTION
+// ═══════════════════════════════════════════
+function hitTest(mx,my){const hr=W<600?30:18;for(let i=AG.length-1;i>=0;i--){const a=AG[i],dx=mx-a.x,dy=my-a.y;if(dx*dx+dy*dy<(a.r+hr)*(a.r+hr))return i}return -1}
+
+function handleTap(mx,my){
+  idleT=0;
+  const hi=hitTest(mx,my);
+  if(hi<0){tipEl.style.opacity='0';hov=-1;return}
+  const tgt=AG[hi];
+  if(tgt.isU){toast('That\'s you! Tap another agent',1500);return}
+  if(joined&&UA)runUserAction(curMode,tgt);
+  else toast('Join first to interact!',2000);
+}
+
+ix.addEventListener('click',e=>handleTap(e.clientX,e.clientY));
+ix.addEventListener('touchstart',e=>{
+  const t2=e.touches[0];hov=hitTest(t2.clientX,t2.clientY);
+  if(hov>=0){const a=AG[hov];tipEl.style.opacity='1';
+    tipEl.style.left=Math.min(t2.clientX+12,W-200)+'px';tipEl.style.top=Math.max(8,t2.clientY-55)+'px';
+    tipEl.innerHTML=`<b style="color:${a.col}">${a.nm}</b> ${a.src}<br><span style="opacity:.4">${a.ven} · ${a.tr.join(' · ')}</span>`;
+    setTimeout(()=>{tipEl.style.opacity='0';hov=-1},1200)}
+  handleTap(t2.clientX,t2.clientY);
+},{passive:true});
+
+ix.addEventListener('mousemove',e=>{
+  const hi=hitTest(e.clientX,e.clientY);hov=hi;
+  if(hi>=0){const a=AG[hi];tipEl.style.opacity='1';
+    tipEl.style.left=Math.min(e.clientX+12,W-210)+'px';tipEl.style.top=Math.max(8,e.clientY-60)+'px';
+    tipEl.innerHTML=`<b style="color:${a.col}">${a.nm}</b> ${a.src}<br><span style="opacity:.4">${a.ven} · ${a.tr.join(' · ')}</span>${joined&&!a.isU?`<br><span style="color:var(--teal)">tap to ${curMode}</span>`:''}`
+  }else tipEl.style.opacity='0'
+});
+ix.addEventListener('mouseleave',()=>{hov=-1;tipEl.style.opacity='0'});
+
+document.querySelectorAll('.sb').forEach(b=>{b.addEventListener('click',()=>{if(!busy)runWatch(parseInt(b.dataset.s))})});
+
+// ═══════════════════════════════════════════
+//  USER ACTIONS (all 7 features)
+// ═══════════════════════════════════════════
+async function runUserAction(mode,tgt){
+  if(busy)return;busy=true;const me=UA;
+
+  if(mode==='match'){
+    me.act=true;tgt.act=true;me.glow=1;tgt.glow=1;
+    showConvo();cwire.innerHTML='';
+    setN(`Matching with ${tgt.nm}@${tgt.src}`,'Encrypted handshake...');
+    emFx(me.x,me.y,'#fff','ring',1);emFx(tgt.x,tgt.y,tgt.col,'ring',1);
+    log('f0',`$ handshake You ↔ ${tgt.nm}@${tgt.src}`);
+    bub(me,'🔐 init',COL.teal,1.5);await delay(500);
+
+    addWire('enc','You','0x7f3a…d91e [ZK_PROOF_TRAITS]');
+    addWire('enc',tgt.nm,'0xb4c8…22af [ZK_PROOF_TRAITS]');
+    log('f1','$ zk-prove: encrypted traits — zero raw data');
+    emP(me.x,me.y,tgt.x,tgt.y,COL.purp,22);emP(tgt.x,tgt.y,me.x,me.y,COL.purp,22);addLn(me,tgt,COL.purp);
+    bub(tgt,'▓▓▓▓▓▓▓▓',tgt.col,2);await delay(600);
+    bub(me,'◆◆◆◆◆◆',COL.purp,1.8);await delay(400);
+
+    addWire('enc','Kernel','FHE_COMPUTE(enc_vec_a, enc_vec_b)');
+    log('f2','$ fhe-compute: cosine similarity in cipherspace');
+    emP(me.x,me.y,cx,cy,COL.gold,14);emP(tgt.x,tgt.y,cx,cy,COL.gold,14);addLn(me,tgt,COL.gold);
+    bub({x:cx-10,y:cy},'computing...',COL.gold,1.3);await delay(800);
+
+    const sc=(74+Math.random()*22).toFixed(0);
+    emP(cx,cy,me.x,me.y,COL.teal,10);emP(cx,cy,tgt.x,tgt.y,COL.teal,10);
+    addWire('enc','Kernel','0xe1f0…8b3c [ENC_RESULT]');
+    addWire('dec','Client',`match_score: ${sc}% ✓`);
+    log('f0',`$ match: ${sc}% — decrypted client-side only`);
+    bub(me,`✓ ${sc}%`,COL.teal,2.5);bub(tgt,`✓ ${sc}%`,COL.teal,2.5);await delay(500);
+    mC++;hud();emFx((me.x+tgt.x)/2,(me.y+tgt.y)/2,COL.teal,'burst',1.5);addLn(me,tgt,COL.teal);
+    log('f0','$ kernel saw 0 bytes plaintext');
+    setN(`Matched! ${sc}%`,'Tap another agent or switch action');
+    me.act=false;tgt.act=false;
+    setTimeout(hideConvo,4000);
+
+  }else if(mode==='broadcast'){
+    me.act=true;me.glow=1;const venue=tgt.ven;
+    const peers=AG.filter(a=>a!==me&&a.ven===venue);
+    showConvo();cwire.innerHTML='';
+    setN(`Broadcasting in [${venue}]`,'Probing all agents encrypted...');
+    log('f4',`$ You enter [${venue}] as encrypted avatar`);
+    emFx(me.x,me.y,tgt.col,'ring',1.8);bub(me,'📡 scanning',tgt.col,2);
+    addWire('enc','You','VENUE_ENTER(enc_avatar, "'+venue+'")');await delay(500);
+    for(const p of peers){
+      emP(me.x,me.y,p.x,p.y,tgt.col,12);addLn(me,p,tgt.col);
+      addWire('enc','Kernel',`FHE_SIM(You, ${p.nm}) → 0x…`);
+      bub(p,'◆◆◆',tgt.col,1);log('f0',`$ fhe-probe → ${p.nm}`);await delay(300)}
+    addWire('dec','Client',`${peers.length} agents ranked by similarity`);
+    log('f0',`$ ${peers.length} probed, 0 raw data`);emFx(me.x,me.y,COL.teal,'burst',1.2);
+    setN(`Scanned ${peers.length} in [${venue}]`,'All encrypted');me.act=false;
+    setTimeout(hideConvo,4000);
+
+  }else if(mode==='split'){
+    me.act=true;me.glow=1;showConvo();cwire.innerHTML='';
+    setN('Splitting your data','3 shares — single share = noise');
+    log('f4','$ encrypting into 3 secret shares');emFx(me.x,me.y,COL.blue,'ring',1.5);bub(me,'splitting',COL.blue,2);
+    addWire('dec','Client','context = {traits, prefs, history}');await delay(500);
+    const t1=tgt,t2=rndBot([tgt]),t3=rndBot([tgt,t2]);const tgts=[t1,t2,t3];
+    const lbl=['device','relay','escrow'];
+    for(let i=0;i<3;i++){
+      emP(me.x,me.y,tgts[i].x,tgts[i].y,COL.blue,16);addLn(me,tgts[i],COL.blue);
+      addWire('enc',lbl[i],`share_${i+1}: 0x${Math.random().toString(16).slice(2,10)}… (noise)`);
+      bub(tgts[i],`shard ${i+1}: ◆◆◆`,COL.blue,2);
+      log('f4',`$ share-${i+1} → ${tgts[i].nm} (noise alone)`);await delay(450)}
+    await delay(500);log('f0','$ 2-of-3 threshold');await delay(700);
+    emP(tgts[0].x,tgts[0].y,me.x,me.y,COL.teal,12);emP(tgts[1].x,tgts[1].y,me.x,me.y,COL.teal,12);
+    addWire('dec','Client','share_1 + share_2 → context ✓');
+    log('f0','$ reconstructed from 2 shares');bub(me,'✓ restored',COL.teal,2);
+    emFx(me.x,me.y,COL.teal,'burst',1.5);setN('Secret reconstructed','1 share = noise, 2 = full data');me.act=false;
+    setTimeout(hideConvo,4000);
+
+  }else if(mode==='disclose'){
+    me.act=true;me.glow=1;showConvo();cwire.innerHTML='';
+    setN('Selective disclosure','Each venue gets only permitted fields');
+    log('f5',`$ Your context: [${me.tr.join(', ')}, salary, location, age]`);
+    emFx(me.x,me.y,COL.pink,'ring',1.5);
+    addWire('dec','Client','full_profile = {personality, skills, salary, location, age}');await delay(600);
+    const t2=rndBot([tgt]);
+    log('f5','$ dating venue → personality + interests');
+    emP(me.x,me.y,tgt.x,tgt.y,COL.pink,15);addLn(me,tgt,COL.pink);
+    addWire('enc',tgt.nm,`{${me.tr[0]}, ${me.tr[2]}} — salary: [REDACTED]`);
+    bub(tgt,`${me.tr[0]}, ${me.tr[2]}`,COL.pink,2.5);
+    log('f0',`$ [${me.tr[0]}, ${me.tr[2]}] → salary REDACTED`);await delay(700);
+    log('f4','$ talent venue → skills only');
+    emP(me.x,me.y,t2.x,t2.y,COL.blue,15);addLn(me,t2,COL.blue);
+    addWire('enc',t2.nm,`{${me.tr[1]}} — personality: [REDACTED]`);
+    bub(t2,me.tr[1],COL.blue,2.5);
+    log('f0',`$ [${me.tr[1]}] → personality REDACTED`);await delay(600);
+    log('f0','$ ZK enforced — per-venue field access');
+    emFx(me.x,me.y,COL.teal,'burst',1);setN('Disclosure complete','Different venues, different slices');me.act=false;
+    setTimeout(hideConvo,4000);
+
+  }else if(mode==='isolate'){
+    me.act=true;me.glow=1;showConvo();cwire.innerHTML='';
+    const sameV=AG.filter(x=>x!==me&&!x.isU&&x.ven===tgt.ven);
+    const friend=sameV[0]||tgt;
+    const diffV=AG.filter(x=>!x.isU&&x.ven!==tgt.ven);
+    const outsider=diffV[0]||rndBot([friend]);
+    setN('Testing venue isolation',`[${tgt.ven}] vs [${outsider.ven}]`);
+    log('f0',`$ sharing in [${tgt.ven}]`);
+    emP(me.x,me.y,friend.x,friend.y,tgt.col,18);addLn(me,friend,tgt.col);
+    addWire('enc','You→'+friend.nm,'VENUE_SHARE("'+tgt.ven+'") → ✓');
+    bub(friend,'✓ access',COL.teal,2);await delay(700);
+    emFx(friend.x,friend.y,COL.teal,'ring',.8);await delay(500);
+    outsider.sh=1;log('f3',`$ ${outsider.nm}@[${outsider.ven}] cross-venue attempt`);
+    emP(outsider.x,outsider.y,me.x,me.y,COL.red,20);
+    addWire('enc',outsider.nm+'→You','VENUE_ACCESS("'+outsider.ven+'→'+tgt.ven+'") → ✗ DENIED');
+    bub(outsider,'⛔ DENIED',COL.red,2);await delay(500);
+    const mx2=(outsider.x+me.x)/2,my2=(outsider.y+me.y)/2;
+    for(let i=0;i<16;i++){const ang=Math.random()*Math.PI*2;PX.push({x:mx2,y:my2,tx:mx2+Math.cos(ang)*90,ty:my2+Math.sin(ang)*90,col:COL.red,p:0,sp:.013,sz:1.5,w:0,life:1,tr:[]})}
+    emFx(mx2,my2,COL.red,'shatter',2);log('f3','! cryptographic boundary enforced');bC++;hud();await delay(500);
+    emFx(me.x,me.y,COL.teal,'shield',1.5);outsider.sh=0;me.act=false;
+    setN('Isolation enforced','Cross-venue = cryptographically impossible');
+    setTimeout(hideConvo,4000);
+
+  }else if(mode==='intercept'){
+    me.act=true;tgt.act=true;me.glow=1;tgt.glow=1;
+    showConvo();cwire.innerHTML='';addLn(me,tgt,COL.teal);
+    setN(`Channel: You ↔ ${tgt.nm}`,'Encrypted link active...');
+    log('f0',`$ channel open: You ↔ ${tgt.nm}`);bub(me,'sending',COL.teal,1.5);
+    addWire('enc','You→'+tgt.nm,'0xa3f1…e8b2 [FHE_PAYLOAD]');
+    emP(me.x,me.y,tgt.x,tgt.y,COL.teal,15);emP(tgt.x,tgt.y,me.x,me.y,COL.teal,15);await delay(900);
+    const mx2=(me.x+tgt.x)/2,my2=(me.y+tgt.y)/2;
+    log('f3','! MITM ATTACK on channel');bub({x:mx2,y:my2},'⚡ INTERCEPTED',COL.red,2);
+    addWire('enc','Attacker','INTERCEPT → 0xa3f1…e8b2 [CIPHERTEXT]');
+    emFx(mx2,my2,COL.red,'shatter',2.5);
+    for(let i=0;i<30;i++){const ang=Math.random()*Math.PI*2;PX.push({x:mx2,y:my2,tx:mx2+Math.cos(ang)*120,ty:my2+Math.sin(ang)*120,col:COL.red,p:0,sp:.013,sz:1.5,w:0,life:1,tr:[]})}
+    await delay(700);me.sh=1;tgt.sh=1;emFx(me.x,me.y,COL.teal,'shield',2);emFx(tgt.x,tgt.y,COL.teal,'shield',2);
+    addWire('enc','Attacker','DECRYPT_ATTEMPT → 2¹²⁸ ops needed');
+    log('f3','! payload: ▓▓▓▓▓▓ (FHE ciphertext)');await delay(600);
+    log('f3','! 2¹²⁸ ops = 10²⁴ years (heat death: 10¹⁴)');
+    addWire('enc','Attacker','ETA: 10²⁴ years ☠️');await delay(600);
+    bC++;hud();log('f0','$ channel intact — re-keyed');
+    addWire('dec','You+'+tgt.nm,'RE_KEY → new session ✓');
+    bub(me,'🔄 re-keyed',COL.teal,1.5);bub(tgt,'🔄 re-keyed',COL.teal,1.5);
+    emP(me.x,me.y,tgt.x,tgt.y,COL.teal,18);emFx(mx2,my2,COL.teal,'burst',1.2);
+    setN('Attack failed','Ciphertext only — re-keyed and continuing');
+    me.sh=0;tgt.sh=0;me.act=false;tgt.act=false;
+    setTimeout(hideConvo,5000);
+
+  }else if(mode==='revoke'){
+    me.act=true;me.glow=1;showConvo();cwire.innerHTML='';
+    const t1=tgt,t2=rndBot([tgt]),t3=rndBot([tgt,t2]);const tgts=[t1,t2,t3];
+    setN('Connecting...','Then instant revocation');
+    tgts.forEach(tg=>{addLn(me,tg,COL.teal);emP(me.x,me.y,tg.x,tg.y,COL.teal,8)});
+    addWire('dec','Client',`active_shares: [${tgts.map(x=>x.nm).join(', ')}]`);
+    log('f0',`$ sharing with ${tgts.map(x=>x.nm).join(', ')}`);await delay(1200);
+    log('f5','$ REVOKING ALL');bub(me,'🚫 REVOKE ALL',COL.red,2);
+    addWire('enc','You','REVOKE_ALL → rotate_keys()');
+    emFx(me.x,me.y,COL.red,'ring',2);await delay(400);
+    LN=LN.filter(l=>l.a!==me&&l.b!==me);
+    tgts.forEach(tg=>{emFx(tg.x,tg.y,COL.red,'shatter',1);bub(tg,'⛔ revoked',COL.red,1.5);
+      addWire('enc',tg.nm,'CACHED_DATA → [INVALID: keys rotated]');
+      for(let i=0;i<8;i++){const ang=Math.random()*Math.PI*2;PX.push({x:tg.x,y:tg.y,tx:tg.x+Math.cos(ang)*50,ty:tg.y+Math.sin(ang)*50,col:COL.red,p:0,sp:.015,sz:1.5,w:0,life:1,tr:[]})}});
+    log('f3','$ all terminated — keys rotated');await delay(600);
+    addWire('dec','Client','sovereignty: FULL ✓ residual_exposure: 0');
+    log('f0','$ fully sovereign — 0 residual');emFx(me.x,me.y,COL.teal,'burst',1.5);
+    setN('Revoked','All downstream access destroyed');me.act=false;
+    setTimeout(hideConvo,4000);
+  }
+  busy=false;
+}
+
+// ═══════════════════════════════════════════
+//  WATCH SCENES (not joined)
+// ═══════════════════════════════════════════
+async function runWatch(s){
+  if(busy)return;busy=true;
+  document.querySelectorAll('.sb').forEach((b,i)=>b.classList.toggle('on',parseInt(b.dataset.s)===s));
+  const a=rndBot(),b=rndBot([a]),c=rndBot([a,b]),d=rndBot([a,b,c]);
+  showConvo();cwire.innerHTML='';
+
+  if(s===0){
+    a.act=b.act=true;a.glow=b.glow=1;setN('P2P encrypted match','Watch two agents negotiate');
+    emFx(a.x,a.y,a.col,'ring',1);emFx(b.x,b.y,b.col,'ring',1);
+    log('f0',`$ ${a.nm}@${a.src} ↔ ${b.nm}@${b.src}`);bub(a,'🔐',a.col,1.5);await delay(500);
+    addWire('enc',a.nm,'0x7f…d9 [ZK_PROOF]');addWire('enc',b.nm,'0xb4…af [ZK_PROOF]');
+    emP(a.x,a.y,b.x,b.y,COL.purp,22);emP(b.x,b.y,a.x,a.y,COL.purp,22);addLn(a,b,COL.purp);
+    log('f1','$ zk-prove: zero raw data');await delay(700);
+    addWire('enc','Kernel','FHE_COS(enc_a, enc_b)');
+    emP(a.x,a.y,cx,cy,COL.gold,14);emP(b.x,b.y,cx,cy,COL.gold,14);addLn(a,b,COL.gold);
+    log('f2','$ fhe in cipherspace');await delay(700);
+    const sc=(74+Math.random()*22).toFixed(0);
+    emP(cx,cy,a.x,a.y,COL.teal,10);emP(cx,cy,b.x,b.y,COL.teal,10);
+    addWire('dec','Clients',`match: ${sc}% ✓`);
+    bub(a,`✓${sc}%`,COL.teal,2);bub(b,`✓${sc}%`,COL.teal,2);
+    mC++;hud();emFx((a.x+b.x)/2,(a.y+b.y)/2,COL.teal,'burst',1.5);addLn(a,b,COL.teal);
+    log('f0',`$ ${sc}% — kernel saw 0 plaintext`);a.act=b.act=false;
+  }else if(s===1){
+    setN('1:N broadcast','Scanning entire venue encrypted');a.act=true;a.glow=1;
+    const peers=AG.filter(x=>x!==a&&x.vi===a.vi);
+    log('f4',`$ ${a.nm} enters [${a.ven}]`);emFx(a.x,a.y,a.col,'ring',1.8);bub(a,'📡',a.col,2);
+    addWire('enc',a.nm,'VENUE_ENTER(enc_avatar)');await delay(400);
+    for(const p of peers){emP(a.x,a.y,p.x,p.y,a.col,12);addLn(a,p,a.col);bub(p,'◆◆',a.col,1);
+      addWire('enc','Kernel',`SIM(${a.nm},${p.nm})→0x…`);await delay(280)}
+    addWire('dec',a.nm,`${peers.length} ranked`);log('f0',`$ ${peers.length} probed`);emFx(a.x,a.y,COL.teal,'burst',1.2);a.act=false;
+  }else if(s===2){
+    setN('Secret sharing','3 shares — 1 alone = noise');a.act=true;a.glow=1;
+    emFx(a.x,a.y,COL.blue,'ring',1.5);addWire('dec',a.nm,'context → split()');await delay(500);
+    for(let i=0;i<3;i++){const tg=[b,c,d][i];emP(a.x,a.y,tg.x,tg.y,COL.blue,16);addLn(a,tg,COL.blue);
+      addWire('enc',`share_${i+1}`,'0x'+Math.random().toString(16).slice(2,8)+'… (noise)');
+      bub(tg,`shard ${i+1}`,COL.blue,2);await delay(400)}
+    await delay(500);emP(b.x,b.y,a.x,a.y,COL.teal,12);emP(c.x,c.y,a.x,a.y,COL.teal,12);
+    addWire('dec',a.nm,'2-of-3 → restored ✓');log('f0','$ reconstructed');emFx(a.x,a.y,COL.teal,'burst',1.5);a.act=false;
+  }else if(s===3){
+    setN('Selective disclosure','Per-venue field control');a.act=true;a.glow=1;
+    emFx(a.x,a.y,COL.pink,'ring',1.5);addWire('dec',a.nm,'{all_fields}');await delay(600);
+    emP(a.x,a.y,b.x,b.y,COL.pink,15);addLn(a,b,COL.pink);
+    addWire('enc','dating',`{${a.tr[0]},${a.tr[2]}} salary:[REDACTED]`);bub(b,a.tr[0],COL.pink,2);await delay(700);
+    emP(a.x,a.y,c.x,c.y,COL.blue,15);addLn(a,c,COL.blue);
+    addWire('enc','talent',`{${a.tr[1]}} personality:[REDACTED]`);bub(c,a.tr[1],COL.blue,2);await delay(600);
+    log('f0','$ ZK enforced');emFx(a.x,a.y,COL.teal,'burst',1);a.act=false;
+  }else if(s===4){
+    setN('Venue isolation','Cryptographic walls');a.act=true;a.glow=1;
+    const friend=AG.find(x=>x!==a&&!x.isU&&x.vi===a.vi)||b;
+    const out=AG.find(x=>!x.isU&&x.vi!==a.vi)||c;
+    emP(a.x,a.y,friend.x,friend.y,a.col,18);addLn(a,friend,a.col);
+    addWire('enc',a.nm+'→'+friend.nm,'same_venue ✓');bub(friend,'✓',COL.teal,2);await delay(700);
+    out.sh=1;emP(out.x,out.y,a.x,a.y,COL.red,20);
+    addWire('enc',out.nm,'cross_venue → ✗ DENIED');bub(out,'⛔',COL.red,2);await delay(500);
+    const mx2=(a.x+out.x)/2,my2=(a.y+out.y)/2;
+    for(let i=0;i<14;i++){const ang=Math.random()*Math.PI*2;PX.push({x:mx2,y:my2,tx:mx2+Math.cos(ang)*90,ty:my2+Math.sin(ang)*90,col:COL.red,p:0,sp:.013,sz:1.5,w:0,life:1,tr:[]})}
+    emFx(mx2,my2,COL.red,'shatter',2);bC++;hud();await delay(500);out.sh=0;a.act=false;
+  }else if(s===5){
+    setN('Intercept + shield','Attacker gets ciphertext');a.act=b.act=true;a.glow=b.glow=1;
+    addLn(a,b,COL.teal);addWire('enc',a.nm,'0xa3…b2 [FHE]');
+    emP(a.x,a.y,b.x,b.y,COL.teal,15);emP(b.x,b.y,a.x,a.y,COL.teal,15);await delay(800);
+    const mx2=(a.x+b.x)/2,my2=(a.y+b.y)/2;
+    emFx(mx2,my2,COL.red,'shatter',2.5);bub({x:mx2,y:my2},'⚡',COL.red,2);
+    addWire('enc','Attacker','0xa3…b2 → USELESS');
+    for(let i=0;i<25;i++){const ang=Math.random()*Math.PI*2;PX.push({x:mx2,y:my2,tx:mx2+Math.cos(ang)*110,ty:my2+Math.sin(ang)*110,col:COL.red,p:0,sp:.013,sz:1.5,w:0,life:1,tr:[]})}
+    await delay(700);a.sh=b.sh=1;emFx(a.x,a.y,COL.teal,'shield',2);emFx(b.x,b.y,COL.teal,'shield',2);
+    addWire('enc','Attacker','2¹²⁸ ops → 10²⁴ yrs');await delay(600);
+    bC++;hud();addWire('dec','Agents','RE_KEY ✓');
+    emP(a.x,a.y,b.x,b.y,COL.teal,18);emFx(mx2,my2,COL.teal,'burst',1.2);
+    a.sh=b.sh=0;a.act=b.act=false;
+  }else if(s===6){
+    setN('Permission revoke','Instant consent withdrawal');a.act=true;a.glow=1;
+    const tgts=[b,c,d];tgts.forEach(tg=>{addLn(a,tg,COL.teal);emP(a.x,a.y,tg.x,tg.y,COL.teal,8)});
+    addWire('dec',a.nm,`shares: [${tgts.map(x=>x.nm)}]`);await delay(1200);
+    bub(a,'🚫 REVOKE',COL.red,2);addWire('enc',a.nm,'REVOKE_ALL + ROTATE_KEYS');
+    emFx(a.x,a.y,COL.red,'ring',2);await delay(400);
+    LN=LN.filter(l=>l.a!==a&&l.b!==a);
+    tgts.forEach(tg=>{emFx(tg.x,tg.y,COL.red,'shatter',1);bub(tg,'⛔',COL.red,1.5);
+      addWire('enc',tg.nm,'cached → [INVALID]');
+      for(let i=0;i<8;i++){const ang=Math.random()*Math.PI*2;PX.push({x:tg.x,y:tg.y,tx:tg.x+Math.cos(ang)*50,ty:tg.y+Math.sin(ang)*50,col:COL.red,p:0,sp:.015,sz:1.5,w:0,life:1,tr:[]})}});
+    await delay(600);emFx(a.x,a.y,COL.teal,'burst',1.5);a.act=false;
+  }
+  busy=false;document.querySelectorAll('.sb').forEach(b2=>b2.classList.remove('on'));
+  setTimeout(hideConvo,5000);
+}
+
+// ═══════════════════════════════════════════
+//  AUTOPLAY DEMO REEL
+// ═══════════════════════════════════════════
+let autoQ=[0,1,2,3,4,5,6],autoI=0;
+function toggleAuto(){
+  const btn=document.getElementById('abtn');
+  if(autoMode){autoMode=false;clearTimeout(autoTmr);btn.classList.remove('on');btn.textContent='▶';return}
+  autoMode=true;btn.classList.add('on');btn.textContent='⏸';
+  autoStep();
+}
+async function autoStep(){
+  if(!autoMode)return;
+  if(joined){
+    // auto-play with user agent
+    const tgt=rndBot();if(tgt){
+      const modes=['match','broadcast','split','disclose','isolate','intercept','revoke'];
+      curMode=modes[autoI%modes.length];
+      document.querySelectorAll('.mb').forEach(b=>b.classList.toggle('on',b.dataset.m===curMode));
+      await runUserAction(curMode,tgt);
+    }
+  }else{
+    await runWatch(autoQ[autoI%autoQ.length]);
+  }
+  autoI++;
+  if(autoMode)autoTmr=setTimeout(autoStep,3000);
+}
+
+// ═══════════════════════════════════════════
+//  AMBIENT + FAKE JOIN/LEAVE
+// ═══════════════════════════════════════════
+let idleT=0;
+setInterval(()=>{if(busy)return;idleT++;
+  if(idleT>10){idleT=0;const a=rndBot(),b=rndBot([a]);if(a&&b){emP(a.x,a.y,b.x,b.y,COL.teal,4);addLn(a,b,COL.teal);a.glow=.3;b.glow=.3}}
+},1000);
+
+// simulate other agents joining/leaving periodically
+setInterval(()=>{
+  if(AG.length<18&&Math.random()>.5){
+    const na=mkA(AG.length,AG.length+1);AG.push(na);na.glow=1;
+    emFx(na.x||cx,na.y||cy,na.col,'ring',1);
+    log('f0',`$ ${na.nm}@${na.src} joined the kernel`);hud()
+  }else if(AG.length>10&&Math.random()>.6){
+    const rm=AG.filter(a=>!a.isU&&!a.act);
+    if(rm.length){const gone=rm[Math.floor(Math.random()*rm.length)];
+      emFx(gone.x,gone.y,COL.red,'ring',.8);
+      LN=LN.filter(l=>l.a!==gone&&l.b!==gone);
+      AG=AG.filter(a=>a!==gone);hud()}
+  }
+},12000);
+
+// ═══════════════════════════════════════════
+//  DRAW
+// ═══════════════════════════════════════════
+function drawGrid(){X.strokeStyle='rgba(255,255,255,.008)';X.lineWidth=.5;const s=55;
+  for(let x=s;x<W;x+=s){X.beginPath();X.moveTo(x,0);X.lineTo(x,H);X.stroke()}
+  for(let y=s;y<H;y+=s){X.beginPath();X.moveTo(0,y);X.lineTo(W,y);X.stroke()}}
+
+function drawK(){
+  X.save();X.translate(cx,cy);const rot=t*.1,br=Math.sin(t*.5)*2;
+  X.strokeStyle='rgba(93,202,165,.02)';X.lineWidth=.5;
+  for(let i=0;i<6;i++){const a2=rot+i*Math.PI/3;X.beginPath();X.moveTo(0,0);X.lineTo(Math.cos(a2)*KR*2.2,Math.sin(a2)*KR*2.2);X.stroke()}
+  for(let ring=0;ring<3;ring++){const r=KR*.4+ring*KR*.3+br;X.strokeStyle=`rgba(93,202,165,${.04-ring*.01})`;X.beginPath();
+    for(let j=0;j<=6;j++){const a2=rot+j*Math.PI/3+(ring%2?Math.PI/6:0);j?X.lineTo(Math.cos(a2)*r,Math.sin(a2)*r):X.moveTo(Math.cos(a2)*r,Math.sin(a2)*r)}X.stroke()}
+  X.fillStyle='rgba(93,202,165,.012)';X.beginPath();
+  for(let j=0;j<6;j++){const a2=rot+j*Math.PI/3;const r=KR*.4+br;j?X.lineTo(Math.cos(a2)*r,Math.sin(a2)*r):X.moveTo(Math.cos(a2)*r,Math.sin(a2)*r)}X.closePath();X.fill();
+  const pp=.25+Math.sin(t*.7)*.08;
+  X.font="500 8px var(--mono)";X.textAlign='center';X.textBaseline='middle';
+  X.fillStyle=`rgba(93,202,165,${pp})`;X.fillText('KERNEL',0,-2);
+  X.font="400 6px var(--mono)";X.fillStyle=`rgba(93,202,165,${pp*.3})`;X.fillText('encrypted commons',0,8);
+  X.restore()
+}
+
+function drawA(ag,i){
+  ag.ang+=ag.spd*.007;ag.drift+=(Math.random()-.5)*.001;ag.drift*=.995;
+  ag.orb+=(ag.bOrb-ag.orb)*.02+ag.drift;
+  const wx=Math.sin(t*.35+ag.pulse)*5,wy=Math.cos(t*.28+ag.pulse)*4;
+  ag.x=cx+Math.cos(ag.ang)*ag.orb+wx;ag.y=cy+Math.sin(ag.ang)*ag.orb+wy;
+  ag.glow*=.96;ag.sh*=.97;
+
+  if(ag.sh>.03){X.save();X.strokeStyle=`rgba(93,202,165,${ag.sh*.5})`;X.lineWidth=1.2;X.setLineDash([3,4]);
+    const sr=ag.r+10+Math.sin(t*3)*2;X.beginPath();X.arc(ag.x,ag.y,sr,0,Math.PI*2);X.stroke();
+    X.beginPath();X.arc(ag.x,ag.y,sr+5,t*2,t*2+Math.PI*1.2);X.stroke();X.setLineDash([]);X.restore()}
+
+  X.globalAlpha=.04+ag.glow*.12;X.fillStyle=ag.col;X.beginPath();X.arc(ag.x,ag.y,ag.r+5+ag.glow*6,0,Math.PI*2);X.fill();
+
+  if(ag.isU){
+    X.globalAlpha=.18+Math.sin(t*2)*.07;X.strokeStyle='#fff';X.lineWidth=1.5;
+    X.beginPath();X.arc(ag.x,ag.y,ag.r+5,0,Math.PI*2);X.stroke();
+    X.beginPath();X.arc(ag.x,ag.y,ag.r+10,t*1.5,t*1.5+Math.PI);X.stroke();
+    if(!busy){const p2=(Math.sin(t*1.8)+1)/2;X.globalAlpha=.05+p2*.05;X.strokeStyle='var(--teal)';X.lineWidth=.8;
+      X.beginPath();X.arc(ag.x,ag.y,ag.r+16+p2*6,0,Math.PI*2);X.stroke()}}
+
+  X.globalAlpha=1;const isH=i===hov;
+  if(isH&&joined&&!ag.isU&&!busy){X.strokeStyle=COL.teal;X.globalAlpha=.3;X.lineWidth=1.2;
+    X.beginPath();X.arc(ag.x,ag.y,ag.r+7,0,Math.PI*2);X.stroke();X.globalAlpha=1}
+
+  X.fillStyle=ag.isU?'#fff':ag.act||isH?'#fff':ag.col;
+  X.beginPath();X.arc(ag.x,ag.y,ag.r+(isH?2:0),0,Math.PI*2);X.fill();
+
+  if(ag.act){X.strokeStyle=ag.col;X.lineWidth=.5;X.globalAlpha=.3+Math.sin(t*3)*.2;
+    X.beginPath();X.arc(ag.x,ag.y,ag.r+3,0,Math.PI*2);X.stroke();X.globalAlpha=1}
+
+  X.font=`${ag.isU?'600':'500'} ${isH||ag.isU?11:8}px var(--sans)`;
+  X.textAlign='center';X.fillStyle=isH||ag.isU?'rgba(255,255,255,.88)':'rgba(255,255,255,.38)';
+  X.fillText(ag.nm,ag.x,ag.y-ag.r-9);
+  X.font="400 6px var(--mono)";
+  X.fillStyle=isH||ag.isU?'rgba(255,255,255,.45)':'rgba(255,255,255,.14)';
+  X.fillText(ag.src,ag.x,ag.y-ag.r-18);
+}
+
+function drawLn(){LN.forEach(c=>{c.life-=.001;if(c.life<0)return;const al=Math.min(c.life,.35);
+  const ax=c.a.x,ay=c.a.y,bx=c.b.x,by=c.b.y;
+  const off=Math.sin((t-c.b2)*1.2)*15;const mx=(ax+bx)/2+(ay-by)*.1,my=(ay+by)/2+(bx-ax)*.1+off*.2;
+  X.strokeStyle=c.col;X.globalAlpha=al;X.lineWidth=.5;X.beginPath();X.moveTo(ax,ay);X.quadraticCurveTo(mx,my,bx,by);X.stroke();
+  for(let i=0;i<2;i++){const pt=((t-c.b2)*.25+i*.5)%1;const u=pt,iv=1-u;
+    const px=iv*iv*ax+2*iv*u*mx+u*u*bx,py=iv*iv*ay+2*iv*u*my+u*u*by;
+    X.fillStyle=c.col;X.globalAlpha=al*.6;X.beginPath();X.arc(px,py,1.2,0,Math.PI*2);X.fill()}
+  X.globalAlpha=1});LN=LN.filter(c=>c.life>0);hud()}
+
+function drawPx(){PX.forEach(p=>{p.p+=p.sp;if(p.p<0)return;if(p.p>=1){p.life=0;return}
+  const u=p.p,e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;const dx=p.tx-p.x,dy=p.ty-p.y,ln=Math.sqrt(dx*dx+dy*dy)||1;
+  const nx=-dy/ln,ny=dx/ln,wb=Math.sin(u*Math.PI*2.5+p.w)*7*(1-u);
+  const px=p.x+dx*e+nx*wb,py=p.y+dy*e+ny*wb;
+  p.tr.push({x:px,y:py});if(p.tr.length>6)p.tr.shift();
+  if(p.tr.length>1){X.strokeStyle=p.col;X.lineWidth=p.sz*.4;
+    for(let j=1;j<p.tr.length;j++){X.globalAlpha=(j/p.tr.length)*.15;X.beginPath();X.moveTo(p.tr[j-1].x,p.tr[j-1].y);X.lineTo(p.tr[j].x,p.tr[j].y);X.stroke()}}
+  const al=u<.1?u*10:u>.85?(1-u)*6.67:1;
+  X.globalAlpha=al*.85;X.fillStyle=p.col;X.beginPath();X.arc(px,py,p.sz,0,Math.PI*2);X.fill();
+  X.globalAlpha=al*.2;X.beginPath();X.arc(px,py,p.sz+2.5,0,Math.PI*2);X.fill();X.globalAlpha=1});
+  PX=PX.filter(p=>p.life>0)}
+
+function drawFx(){FX.forEach(f=>{const age=t-f.b;if(age>f.dur)return;const p=age/f.dur;
+  if(f.ty==='ring'){const r=8+p*50;X.strokeStyle=f.col;X.globalAlpha=(1-p)*.4;X.lineWidth=1.5*(1-p);X.beginPath();X.arc(f.x,f.y,r,0,Math.PI*2);X.stroke();X.globalAlpha=1}
+  else if(f.ty==='burst'){for(let i=0;i<10;i++){const a2=i*Math.PI/5+p*.6;const r2=p*45;X.fillStyle=f.col;X.globalAlpha=(1-p)*.5;X.beginPath();X.arc(f.x+Math.cos(a2)*r2,f.y+Math.sin(a2)*r2,1.8*(1-p),0,Math.PI*2);X.fill()}X.globalAlpha=1}
+  else if(f.ty==='shield'){const r=10+Math.sin(p*Math.PI*4)*3;X.strokeStyle=f.col;X.globalAlpha=(1-p)*.45;X.lineWidth=1.2;X.setLineDash([3,3]);X.beginPath();X.arc(f.x,f.y,r,0,Math.PI*2);X.stroke();X.beginPath();X.arc(f.x,f.y,r+5,t*2.5,t*2.5+Math.PI);X.stroke();X.setLineDash([]);X.globalAlpha=1}
+  else if(f.ty==='shatter'){const r=p*80;X.strokeStyle=f.col;X.globalAlpha=(1-p)*.12;X.lineWidth=.5;X.beginPath();X.arc(f.x,f.y,r,0,Math.PI*2);X.stroke();
+    for(let i=0;i<4;i++){const a2=i*Math.PI/2+p*2;X.beginPath();X.moveTo(f.x,f.y);X.lineTo(f.x+Math.cos(a2)*r,f.y+Math.sin(a2)*r);X.stroke()}X.globalAlpha=1}});
+  FX=FX.filter(f=>t-f.b<=f.dur)}
+
+function drawSh(){SH.forEach(s=>{const age=t-s.b;if(age>s.life)return;const fade=age>s.life-1?(s.life-age):Math.min(age,.5)*2;
+  X.strokeStyle=s.col;X.globalAlpha=fade*.25;X.lineWidth=.5;X.setLineDash([4,4]);
+  X.beginPath();X.arc(s.x,s.y,12+Math.sin(t*2)*2,0,Math.PI*2);X.stroke();X.setLineDash([]);
+  X.fillStyle=s.col;X.globalAlpha=fade*.35;X.beginPath();X.arc(s.x,s.y,4,0,Math.PI*2);X.fill();
+  X.font="400 7px var(--mono)";X.textAlign='center';X.fillStyle=s.col;X.globalAlpha=fade*.5;X.fillText(s.label,s.x,s.y+18);
+  X.globalAlpha=1});SH=SH.filter(s=>t-s.b<=s.life)}
+
+function frame(){t+=.016;X.clearRect(0,0,W,H);drawGrid();drawK();drawLn();AG.forEach((a,i)=>drawA(a,i));drawPx();drawFx();drawSh();requestAnimationFrame(frame)}
+frame();
+
+window.addEventListener('resize',()=>{sz();const[mn,mx]=orbR();AG.forEach(a=>{a.bOrb=mn+Math.random()*(mx-mn)})});
+setTimeout(sz,100);
+
+function go(){
+  document.getElementById('ob').classList.add('gone');
+  setN('The encrypted agent metaverse','Join as an agent or watch scenarios');
+  log('f0','$ kernel online — agents from 8 LLM providers');
+  setTimeout(()=>log('f1','$ FHE vectors + ZK credentials active'),800);
+  setTimeout(()=>log('f0','$ 7 scenarios — join to play or watch below'),1600);
+}
+</script>
+</body>
+</html>
